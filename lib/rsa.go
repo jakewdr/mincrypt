@@ -21,27 +21,35 @@ type PrivateKey struct {
 	Q *big.Int
 }
 
-func GeneratePrimes() (*big.Int, *big.Int, error) {
+func GeneratePrime() (*big.Int, error) {
 	// Secure RSA requires a 2048 bit prime number combination
-	p, err := rand.Prime(rand.Reader, 1024)
+	// Thus each key must be 1024 bit
+	prime, err := rand.Prime(rand.Reader, 1024)
+	if err != nil {
+		return nil, err
+	}
+
+	return prime, nil
+
+}
+
+func GenerateUniquePrimes() (*big.Int, *big.Int, error) {
+	p, err := GeneratePrime()
 	if err != nil {
 		return nil, nil, err
 	}
 
-	var q *big.Int
-
-	for {
-		q, err = rand.Prime(rand.Reader, 1024)
-		if err != nil {
-			return nil, nil, err
-		}
-
-		if p.Cmp(q) != 0 {
-			break
-		}
+	q, err := GeneratePrime()
+	if err != nil {
+		return nil, nil, err
 	}
 
-	return p, q, nil
+	if p.Cmp(q) != 0 {
+		return p, q, nil
+	}
+
+	return nil, nil, err
+
 }
 
 func GCD(a, b *big.Int) *big.Int {
@@ -66,14 +74,14 @@ func Carmichael(p, q *big.Int) *big.Int {
 }
 
 func GenerateKeys() (*PublicKey, *PrivateKey, error) {
-	p, q, err := GeneratePrimes()
+	p, q, err := GenerateUniquePrimes()
 	if err != nil {
 		return nil, nil, err
 	}
 	n := new(big.Int).Mul(p, q)
 
 	for n.BitLen() != 2048 {
-		p, q, err := GeneratePrimes()
+		p, q, err = GenerateUniquePrimes()
 		if err != nil {
 			return nil, nil, err
 		}
@@ -109,7 +117,7 @@ func GenerateKeys() (*PublicKey, *PrivateKey, error) {
 	return publicKey, privateKey, nil
 }
 
-func Mgf1(seed []byte, length uint64) ([]byte, error) {
+func Mgf(seed []byte, length uint64) ([]byte, error) {
 	// 137438953472 is 32 << 32, blake3 hashes have a length of 32
 	if (length > uint64(137438953472)) || (length == 0) {
 		return nil, errors.New("mask is of incorrect length")
@@ -133,7 +141,7 @@ func Mgf1(seed []byte, length uint64) ([]byte, error) {
 	return T[:length], nil // Returns the first bytes of length or error
 }
 
-func Encrypt(message, e, n *big.Int) (*big.Int, error) {
+func Encrypt(message *big.Int, e, n *big.Int) (*big.Int, error) {
 	if message.Sign() < 0 || message.Cmp(n) >= 0 {
 		return nil, errors.New("message must be between 0 and n-1")
 	}

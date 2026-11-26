@@ -7,7 +7,7 @@ import (
 )
 
 func TestGeneratePrimes(t *testing.T) {
-	p, q, err := GeneratePrimes()
+	p, q, err := GenerateUniquePrimes()
 
 	if err != nil {
 		t.Fatalf("GeneratePrimes() returned an error: %v", err)
